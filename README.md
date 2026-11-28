@@ -1,5 +1,7 @@
 # vinds-3d-graph
 
+English | [简体中文](https://github.com/vinds476283/graph-3d/blob/main/README-zh.md)
+
 A command driven 3D graphing application.
 
 ## Shortcuts
