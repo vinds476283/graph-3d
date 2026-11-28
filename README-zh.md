@@ -1,6 +1,6 @@
 # vinds-3d-graph
 
-[English](https://github.com/vinds476283/graph-3d/blob/main/README.md) | 简体中文
+<div align="center"><a href="https://github.com/vinds476283/graph-3d/blob/main/README.md">English</a> | 简体中文</div>
 
 命令行驱动的三维绘图软件.
 
