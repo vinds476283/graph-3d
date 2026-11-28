@@ -1,0 +1,22 @@
+[package]
+name = "vinds-3d-graph"
+version = "0.1.0"
+edition = "2021"
+description = "vinds-3d-graph command line 3D graphing software"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+ureq = "3"
+rfd = "0.18"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+codegen-units = 1
+panic = "abort"
+
+[build-dependencies]
+winres = "0.1"

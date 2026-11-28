@@ -1,0 +1,16 @@
+# Rust build output
+/target
+**/*.rs.bk
+
+# Local artifacts
+*.log
+*.pdb
+*.tmp
+
+# Editor / OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+*.user
