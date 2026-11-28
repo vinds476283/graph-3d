@@ -1,5 +1,7 @@
 # vinds-3d-graph
 
+[English](https://github.com/vinds476283/graph-3d/blob/main/README.md) | 简体中文
+
 命令行驱动的三维绘图软件.
 
 ## 快捷键
