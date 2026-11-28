@@ -1,6 +1,6 @@
 # vinds-3d-graph
 
-<div align="center">English | <a href="https://github.com/vinds476283/graph-3d/blob/main/README-zh.md>简体中文</a></div>
+<div align="center">English | <a href="https://github.com/vinds476283/graph-3d/blob/main/README-zh.md">简体中文</a></div>
 
 A command driven 3D graphing application.
 
