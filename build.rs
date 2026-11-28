@@ -8,6 +8,8 @@ fn main() {
         res.set("FileDescription", "vinds-3d-graph");
         res.set("ProductName", "vinds-3d-graph");
         res.set("OriginalFilename", "vinds-3d-graph.exe");
+        res.set("FileVersion", env!("CARGO_PKG_VERSION"));
+        res.set("ProductVersion", env!("CARGO_PKG_VERSION"));
         res.set("LegalCopyright", "Copyright (C) 2026-present vinds476283");
         if let Err(err) = res.compile() {
             eprintln!("failed to compile windows resources: {err}");

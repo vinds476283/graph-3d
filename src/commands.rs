@@ -249,9 +249,9 @@ fn color_string(c: Color) -> String {
 fn point_string(p: V3) -> String {
     format!(
         "({},{},{})",
-        expr::format_number(p.x),
-        expr::format_number(p.y),
-        expr::format_number(p.z)
+        expr::format_latex(p.x),
+        expr::format_latex(p.y),
+        expr::format_latex(p.z)
     )
 }
 
@@ -1880,9 +1880,9 @@ fn assign_number(
             }
             app.doc
                 .variable
-                .set(Some(&n), expr::format_number(value));
+                .set(Some(&n), expr::format_latex(value));
         }
-        None => app.info(expr::format_number(value)),
+        None => app.info(expr::format_latex(value)),
     }
     Ok(true)
 }

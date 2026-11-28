@@ -900,6 +900,237 @@ pub fn eval_str(s: &str, lookup: &Lookup) -> Option<f64> {
     }
 }
 
+fn gcd_i64(mut a: i64, mut b: i64) -> i64 {
+    a = a.abs();
+    b = b.abs();
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    if a == 0 {
+        1
+    } else {
+        a
+    }
+}
+
+fn frac_latex(p: i64, q: i64) -> String {
+    let g = gcd_i64(p, q);
+    let (p, q) = (p / g, q / g);
+    if q == 1 {
+        format!("{}", p)
+    } else {
+        format!("\\frac{{{}}}{{{}}}", p, q)
+    }
+}
+
+/// Best rational approximation with a small denominator, used for exact output
+fn rationalize(v: f64) -> Option<(i64, i64)> {
+    if !v.is_finite() || v < 1e-6 {
+        return None;
+    }
+    let tol = 1e-11 * v.max(1.0);
+    let max_den = 10_000i64;
+    let mut x = v;
+    let (mut h0, mut h1) = (0i64, 1i64);
+    let (mut k0, mut k1) = (1i64, 0i64);
+    for _ in 0..80 {
+        let a = x.floor();
+        if !a.is_finite() || a.abs() > 1e15 {
+            return None;
+        }
+        let ai = a as i64;
+        let h2 = ai.checked_mul(h1)?.checked_add(h0)?;
+        let k2 = ai.checked_mul(k1)?.checked_add(k0)?;
+        if k2 > max_den {
+            return None;
+        }
+        h0 = h1;
+        h1 = h2;
+        k0 = k1;
+        k1 = k2;
+        if k1 == 0 {
+            return None;
+        }
+        let approx = h1 as f64 / k1 as f64;
+        if (approx - v).abs() <= tol {
+            return Some((h1, k1));
+        }
+        let frac = x - a;
+        if frac.abs() < 1e-13 {
+            return None;
+        }
+        x = 1.0 / frac;
+        if !x.is_finite() || x.abs() > 1e15 {
+            return None;
+        }
+    }
+    None
+}
+
+/// Formats `sqrt(p/q)` as a LaTeX radical
+fn sqrt_rational_latex(p: i64, q: i64) -> Option<String> {
+    let n = p.checked_mul(q)?;
+    if n <= 0 {
+        return None;
+    }
+    let (mut k, mut s) = (1i64, n);
+    let mut d = 2i64;
+    while d * d <= s {
+        while s % (d * d) == 0 {
+            k *= d;
+            s /= d * d;
+        }
+        d += 1;
+    }
+    if s == 1 {
+        return Some(frac_latex(k, q));
+    }
+    let g = gcd_i64(k, q);
+    let k = k / g;
+    let q = q / g;
+    let num = if k == 1 {
+        format!("\\sqrt{{{}}}", s)
+    } else {
+        format!("{}\\sqrt{{{}}}", k, s)
+    };
+    if q == 1 {
+        Some(num)
+    } else {
+        Some(format!("\\frac{{{}}}{{{}}}", num, q))
+    }
+}
+
+fn pi_latex(p: i64, q: i64) -> String {
+    let g = gcd_i64(p, q);
+    let (p, q) = (p / g, q / g);
+    if p == 1 {
+        if q == 1 {
+            "\\pi".to_string()
+        } else {
+            format!("\\frac{{\\pi}}{{{}}}", q)
+        }
+    } else if q == 1 {
+        format!("{}\\pi", p)
+    } else {
+        format!("\\frac{{{}\\pi}}{{{}}}", p, q)
+    }
+}
+
+fn is_square_free(n: i64) -> bool {
+    if n < 2 {
+        return false;
+    }
+    let mut d = 2i64;
+    while d * d <= n {
+        if n % (d * d) == 0 {
+            return false;
+        }
+        d += 1;
+    }
+    true
+}
+
+/// `n + b*sqrt(c)`
+fn surd_inner_latex(n: i64, b: i64, c: i64) -> String {
+    let term = |b: i64| -> String {
+        let ab = b.abs();
+        if ab == 1 {
+            format!("\\sqrt{{{}}}", c)
+        } else {
+            format!("{}\\sqrt{{{}}}", ab, c)
+        }
+    };
+    if b == 0 {
+        return format!("{}", n);
+    }
+    if n == 0 {
+        return format!("{}{}", if b < 0 { "-" } else { "" }, term(b));
+    }
+    if b > 0 {
+        format!("{}+{}", n, term(b))
+    } else {
+        format!("{}-{}", n, term(b))
+    }
+}
+
+/// Tries to write `v` as `sqrt((a + b*sqrt(c))/d)`, e.g.
+/// `area point 0,0,0 1,1,0 2,5,0 \sqrt2,0,5` = `\frac{\sqrt{784-30\sqrt{2}}}{2}`.
+fn surd_sqrt_latex(v: f64) -> Option<String> {
+    if !v.is_finite() || v <= 1e-6 {
+        return None;
+    }
+    let w = v * v;
+    for d in 1..=12i64 {
+        let x = w * d as f64;
+        for c in 2..=60i64 {
+            if !is_square_free(c) {
+                continue;
+            }
+            let sc = (c as f64).sqrt();
+            for b in -24i64..=24 {
+                if b == 0 {
+                    continue;
+                }
+                let a = (x - b as f64 * sc).round();
+                if a.abs() > 1e9 {
+                    continue;
+                }
+                let q = (a + b as f64 * sc) / d as f64;
+                if (q - w).abs() > 1e-9 * w.max(1.0) {
+                    continue;
+                }
+                if q <= 0.0 {
+                    continue;
+                }
+                if (q.sqrt() - v).abs() > 1e-9 * v.max(1.0) {
+                    continue;
+                }
+                // v = sqrt((a + b*sqrt(c))/d) = sqrt(a*d + b*d*sqrt(c)) / d
+                let inner = surd_inner_latex(a as i64 * d, b * d, c);
+                let s = format!("\\sqrt{{{}}}", inner);
+                return Some(if d == 1 {
+                    s
+                } else {
+                    format!("\\frac{{{}}}{{{}}}", s, d)
+                });
+            }
+        }
+    }
+    None
+}
+
+/// Formats a computed value as exact LaTeX where possible: fractions, radicals
+/// and multiples of pi. Falls back to a plain decimal.
+pub fn format_latex(x: f64) -> String {
+    if !x.is_finite() {
+        return format_number(x);
+    }
+    if x == 0.0 {
+        return "0".to_string();
+    }
+    let sign = if x < 0.0 { "-" } else { "" };
+    let v = x.abs();
+    if v >= 1e-6 {
+        if let Some((p, q)) = rationalize(v) {
+            return format!("{}{}", sign, frac_latex(p, q));
+        }
+        if let Some((p, q)) = rationalize(v * v) {
+            if let Some(s) = sqrt_rational_latex(p, q) {
+                return format!("{}{}", sign, s);
+            }
+        }
+        if let Some((p, q)) = rationalize(v / std::f64::consts::PI) {
+            return format!("{}{}", sign, pi_latex(p, q));
+        }
+        if let Some(s) = surd_sqrt_latex(v) {
+            return format!("{}{}", sign, s);
+        }
+    }
+    format!("{}{}", sign, format_number(v))
+}
+
 /// Formats an f64 for writing into a file
 pub fn format_number(x: f64) -> String {
     if !x.is_finite() {
