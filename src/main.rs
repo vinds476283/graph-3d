@@ -21,11 +21,98 @@ use eframe::egui::{self, Align2, Color32, FontId, Key, Modifiers, Pos2, Rect, Ri
 const ICON_RGBA: &[u8] = include_bytes!("../assets/icon_rgba.bin");
 const ICON_SIZE: u32 = 64;
 
-fn main() -> eframe::Result<()> {    let args: Vec<String> = std::env::args().skip(1).collect();
+/// Startup log next to the executable (falls back to %TEMP% when the program
+/// folder is not writable). It is rewritten on every start.
+fn log_path() -> PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let p = dir.join("startup.log");
+            if std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&p)
+                .is_ok()
+            {
+                return p;
+            }
+        }
+    }
+    std::env::temp_dir().join("vinds-3d-graph-startup.log")
+}
+
+fn log_line(msg: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path())
+    {
+        let _ = writeln!(f, "{}", msg);
+    }
+}
+
+fn log_start() {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .open(log_path())
+    {
+        use std::io::Write;
+        let _ = writeln!(
+            f,
+            "vinds-3d-graph {} starting ({:?})",
+            env!("CARGO_PKG_VERSION"),
+            std::env::current_exe()
+        );
+    }
+}
+
+/// Shows a native message box so that startup errors are never silent
+/// (`windows_subsystem = "windows"` hides stderr).
+fn show_message(text: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        extern "system" {
+            fn MessageBoxW(
+                hwnd: *mut core::ffi::c_void,
+                text: *const u16,
+                caption: *const u16,
+                utype: u32,
+            ) -> i32;
+        }
+        let wide = |s: &str| -> Vec<u16> {
+            std::ffi::OsStr::new(s)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect()
+        };
+        let t = wide(text);
+        let c = wide("vinds-3d-graph");
+        unsafe {
+            MessageBoxW(std::ptr::null_mut(), t.as_ptr(), c.as_ptr(), 0x10);
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        eprintln!("{text}");
+    }
+}
+
+fn main() -> eframe::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(pos) = args.iter().position(|a| a == "--exec") {
         run_exec(&args, pos);
         return Ok(());
     }
+
+    log_start();
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("panic: {info}");
+        log_line(&msg);
+        show_message(&format!("程序发生错误:\n{info}"));
+    }));
 
     let arg = std::env::args().nth(1);
     let path: Option<PathBuf> = arg.as_ref().and_then(|a| {
@@ -53,11 +140,23 @@ fn main() -> eframe::Result<()> {    let args: Vec<String> = std::env::args().sk
         ..Default::default()
     };
 
-    eframe::run_native(
+    let result = eframe::run_native(
         "vinds-3d-graph",
         native_options,
         Box::new(move |cc| Ok(Box::new(VindsApp::new(cc, path.clone(), arg.clone())))),
-    )
+    );
+    if let Err(err) = result {
+        let text = format!(
+            "无法创建窗口或初始化 OpenGL:\n{err}\n\n\
+             本程序需要 OpenGL 3.3 或更高版本。\n\
+             - 如果这是虚拟机：请安装 VMware Tools，并在虚拟机设置中开启 3D 加速；\n\
+             - 或者更新显卡驱动程序；\n\
+             详细信息见同目录下的 startup.log。"
+        );
+        log_line(&text);
+        show_message(&text);
+    }
+    Ok(())
 }
 
 fn run_exec(args: &[String], pos: usize) {
@@ -218,6 +317,12 @@ struct VindsApp {
 impl VindsApp {
     fn new(cc: &eframe::CreationContext, path: Option<PathBuf>, raw: Option<String>) -> Self {
         install_fonts(&cc.egui_ctx);
+        if let Some(gl) = &cc.gl {
+            use eframe::glow::HasContext;
+            let version = unsafe { gl.get_parameter_string(eframe::glow::VERSION) };
+            let renderer = unsafe { gl.get_parameter_string(eframe::glow::RENDERER) };
+            log_line(&format!("OpenGL: {} / {}", version, renderer));
+        }
         let mut app = app::App::new(path);
         if let Some(a) = raw {
             if !a.trim().is_empty() && app.path.is_none() {
