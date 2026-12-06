@@ -1,0 +1,23 @@
+# Rust build output
+/target
+**/*.rs.bk
+
+# Built executable: the portable folder is the repository root itself, so a
+# packaged binary may sit either next to this file or in a staging exe/ folder.
+/*.exe
+/exe/*.exe
+
+# user_setting.json is tracked on purpose: it only carries harmless defaults.
+
+# Local artifacts
+*.log
+*.pdb
+*.tmp
+
+# Editor / OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+*.user
